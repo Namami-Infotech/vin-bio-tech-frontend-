@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import StateSelect from '@/components/StateSelect';
 import { computeLinePreview, formatCurrency, round2 } from '@/lib/format';
+import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Trash2, Save } from 'lucide-react';
 
@@ -205,9 +206,37 @@ export default function DocumentForm({
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
-    if (!partyId) {
-      addToast(`Please select a ${isClientParty ? 'Client' : 'Vendor'}`, 'error');
+    const headerError = firstError(
+      !partyId ? `Please select a ${isClientParty ? 'Client' : 'Vendor'}` : null,
+      !docDate ? `${isInvoice ? 'Invoice' : 'PO'} date is required` : null,
+      isInvoice && !secondaryDate ? 'Due date is required' : null,
+      isInvoice && secondaryDate && secondaryDate < docDate ? 'Due date cannot be earlier than invoice date' : null,
+      !isInvoice && secondaryDate && secondaryDate < docDate ? 'Expected delivery date cannot be earlier than PO date' : null,
+      mode === 'purchase_invoice' ? validateLength(vendorInvoiceNo, 'Vendor invoice ref no.', { max: 80 }) : null,
+      validateLength(billingAddress, 'Billing address', { required: true, min: 3, max: 500 }),
+      validateLength(shippingAddress, 'Shipping address', { required: true, min: 3, max: 500 })
+    );
+    if (headerError) {
+      addToast(headerError, 'error');
       return;
+    }
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const l = lines[i];
+      const rowNum = i + 1;
+      const lineError = firstError(
+        validateLength(l.item_name, `Item #${rowNum} name`, { required: true, min: 1, max: 180 }),
+        validateLength(l.hsn_sac, `Item #${rowNum} HSN/SAC`, { required: true, min: 1, max: 20 }),
+        validateNumberRange(l.quantity, `Item #${rowNum} quantity`, { required: true, min: 0, strictMin: true }),
+        validateLength(l.unit, `Item #${rowNum} unit`, { required: true, min: 1, max: 30 }),
+        validateNumberRange(l.rate, `Item #${rowNum} rate`, { required: true, min: 0 }),
+        validateNumberRange(l.discount_percent, `Item #${rowNum} discount`, { min: 0, max: 100 }),
+        validateNumberRange(l.gst_rate, `Item #${rowNum} GST rate`, { required: true, min: 0, max: 100 })
+      );
+      if (lineError) {
+        addToast(lineError, 'error');
+        return;
+      }
     }
 
     const payload = {
@@ -307,6 +336,7 @@ export default function DocumentForm({
             <div>
               <label className="erp-label">Vendor Invoice Ref No.</label>
               <input
+                maxLength={80}
                 value={vendorInvoiceNo}
                 onChange={(e) => setVendorInvoiceNo(e.target.value)}
                 placeholder="Supplier bill number"

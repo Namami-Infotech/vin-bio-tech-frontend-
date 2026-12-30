@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/AuthContext';
 import { useToast } from '@/components/ToastContext';
 import { getAssetUrl } from '@/lib/api';
+import { firstError, validateEmail, validateLength } from '@/lib/validation';
 import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
@@ -23,6 +24,14 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const error = firstError(
+      validateEmail(email, { required: true, label: 'Email' }),
+      validateLength(password, 'Password', { required: true, min: 6, max: 128 })
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       await login(email, password);
@@ -63,6 +72,7 @@ export default function LoginPage() {
               <input
                 type="email"
                 required
+                maxLength={150}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@vinworld.com"
@@ -78,6 +88,8 @@ export default function LoginPage() {
               <input
                 type="password"
                 required
+                minLength={6}
+                maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

@@ -1,0 +1,95 @@
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+export const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+export const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+export function countDigits(value) {
+  return String(value || '').replace(/\D/g, '').length;
+}
+
+export function validateEmail(value, { required = false, label = 'Email' } = {}) {
+  const v = String(value || '').trim();
+  if (!v) return required ? `${label} is required` : null;
+  if (v.length > 150) return `${label} must be at most 150 characters`;
+  if (!EMAIL_REGEX.test(v)) return `Please enter a valid ${label.toLowerCase()}`;
+  return null;
+}
+
+export function validatePhone(value, { required = false, label = 'Phone number' } = {}) {
+  const v = String(value || '').trim();
+  if (!v) return required ? `${label} is required` : null;
+  if (v.length > 25) return `${label} must be at most 25 characters`;
+  if (!/^[+\d][\d\s\-()]*$/.test(v)) return `${label} contains invalid characters`;
+  const digits = countDigits(v);
+  if (digits < 10 || digits > 15) return `${label} must contain 10 to 15 digits`;
+  return null;
+}
+
+export function validateGst(value, stateCode, { label = 'GSTIN' } = {}) {
+  const v = String(value || '').trim().toUpperCase();
+  if (!v) return null;
+  if (!GST_REGEX.test(v)) {
+    return `Invalid ${label} format (expected 15-character Indian GSTIN, e.g. 27AAACV1234F1Z5)`;
+  }
+  const expectedCode = String(stateCode || '').trim().padStart(2, '0');
+  if (expectedCode && expectedCode !== '00' && v.slice(0, 2) !== expectedCode) {
+    return `${label} state code (${v.slice(0, 2)}) does not match selected state code (${expectedCode})`;
+  }
+  return null;
+}
+
+export function validatePan(value) {
+  const v = String(value || '').trim().toUpperCase();
+  if (!v) return null;
+  if (!PAN_REGEX.test(v)) {
+    return 'Invalid PAN format (expected 10 characters, e.g. AAACV1234F)';
+  }
+  return null;
+}
+
+export function validatePincode(value) {
+  const v = String(value || '').trim();
+  if (!v) return null;
+  if (!PINCODE_REGEX.test(v)) {
+    return 'Pincode must be a valid 6-digit Indian pincode';
+  }
+  return null;
+}
+
+export function validateIfsc(value) {
+  const v = String(value || '').trim().toUpperCase();
+  if (!v) return null;
+  if (!IFSC_REGEX.test(v)) {
+    return 'Invalid IFSC code (expected 11 characters, e.g. HDFC0000060)';
+  }
+  return null;
+}
+
+export function validateLength(value, label, { required = false, min = 0, max = Infinity } = {}) {
+  const v = String(value || '').trim();
+  if (!v) return required ? `${label} is required` : null;
+  if (min > 0 && v.length < min) return `${label} must be at least ${min} characters`;
+  if (v.length > max) return `${label} must be at most ${max} characters`;
+  return null;
+}
+
+export function validateNumberRange(value, label, { required = false, min = -Infinity, max = Infinity, strictMin = false } = {}) {
+  if (value === '' || value === null || value === undefined) {
+    return required ? `${label} is required` : null;
+  }
+  const num = Number(value);
+  if (Number.isNaN(num)) return `${label} must be a valid number`;
+  if (strictMin ? num <= min : num < min) {
+    return `${label} must be ${strictMin ? 'greater than' : 'at least'} ${min}`;
+  }
+  if (num > max) return `${label} must be at most ${max}`;
+  return null;
+}
+
+/**
+ * Returns the first non-null error string from a list of validation checks.
+ */
+export function firstError(...errors) {
+  return errors.find(Boolean) || null;
+}

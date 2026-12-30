@@ -7,6 +7,7 @@ import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
+import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
@@ -84,6 +85,19 @@ export default function ItemsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const error = firstError(
+      validateLength(form.sku, 'SKU', { required: true, min: 1, max: 60 }),
+      validateLength(form.name, 'Item name', { required: true, min: 2, max: 180 }),
+      validateLength(form.hsn_sac, 'HSN / SAC code', { required: true, min: 2, max: 20 }),
+      validateLength(form.unit, 'Unit', { required: true, min: 1, max: 30 }),
+      validateNumberRange(form.sale_price, 'Sale price', { required: true, min: 0 }),
+      validateNumberRange(form.purchase_price, 'Purchase price', { required: true, min: 0 }),
+      validateNumberRange(form.gst_rate, 'GST rate', { required: true, min: 0, max: 100 })
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editingId) {
@@ -169,7 +183,7 @@ export default function ItemsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="erp-label">SKU *</label>
-              <input required value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="erp-input font-mono" />
+              <input required minLength={1} maxLength={60} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="erp-input font-mono" />
             </div>
             <div>
               <label className="erp-label">Type *</label>
@@ -180,19 +194,19 @@ export default function ItemsPage() {
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">Item Name *</label>
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="erp-input" />
+              <input required minLength={2} maxLength={180} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="erp-input" />
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">Description</label>
-              <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
+              <textarea rows={2} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
             </div>
             <div>
               <label className="erp-label">HSN / SAC Code *</label>
-              <input required value={form.hsn_sac} onChange={(e) => setForm({ ...form, hsn_sac: e.target.value })} className="erp-input font-mono" />
+              <input required minLength={2} maxLength={20} value={form.hsn_sac} onChange={(e) => setForm({ ...form, hsn_sac: e.target.value })} className="erp-input font-mono" />
             </div>
             <div>
               <label className="erp-label">Unit *</label>
-              <input required value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="NOS, KG, HRS, BOX" className="erp-input" />
+              <input required minLength={1} maxLength={30} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="NOS, KG, HRS, BOX" className="erp-input" />
             </div>
             <div>
               <label className="erp-label">Sale Price (₹) *</label>

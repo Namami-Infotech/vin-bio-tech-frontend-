@@ -7,6 +7,7 @@ import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Trash2 } from 'lucide-react';
 
@@ -77,8 +78,22 @@ export default function PaymentsPage() {
     }));
   };
 
+  const selectedInvoice = openInvoices.find((i) => String(i.id) === String(form.invoice_id));
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const maxAmount = selectedInvoice ? Number(selectedInvoice.balance_due) : Infinity;
+    const error = firstError(
+      !form.invoice_id ? 'Please select an invoice' : null,
+      !form.payment_date ? 'Payment date is required' : null,
+      validateNumberRange(form.amount, 'Payment amount', { required: true, min: 0, strictMin: true, max: maxAmount }),
+      validateLength(form.reference_number, 'Reference / UTR', { max: 100 }),
+      validateLength(form.notes, 'Notes', { max: 500 })
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       await apiFetch('/payments', {
@@ -189,7 +204,16 @@ export default function PaymentsPage() {
             </div>
             <div>
               <label className="erp-label">Amount (₹) *</label>
-              <input type="number" step="0.01" min="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="erp-input tabular-nums" />
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={selectedInvoice ? Number(selectedInvoice.balance_due) : undefined}
+                required
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                className="erp-input tabular-nums"
+              />
             </div>
             <div>
               <label className="erp-label">Method *</label>
@@ -204,12 +228,12 @@ export default function PaymentsPage() {
             </div>
             <div>
               <label className="erp-label">Reference / UTR</label>
-              <input value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} className="erp-input" />
+              <input maxLength={100} value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} className="erp-input" />
             </div>
           </div>
           <div>
             <label className="erp-label">Notes</label>
-            <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="erp-input" />
+            <textarea rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="erp-input" />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-default)]">
             <button type="button" onClick={() => setModalOpen(false)} className="erp-btn erp-btn-secondary">Cancel</button>

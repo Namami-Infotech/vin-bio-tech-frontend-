@@ -8,6 +8,14 @@ import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
 import { INDIAN_STATES } from '@/lib/indianStates';
+import {
+  firstError,
+  validateEmail,
+  validateGst,
+  validateLength,
+  validatePhone,
+  validatePincode,
+} from '@/lib/validation';
 import StateSelect from '@/components/StateSelect';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2, Eye } from 'lucide-react';
@@ -94,8 +102,29 @@ export default function VendorsPage() {
     setForm((prev) => ({ ...prev, state_code: code, state: found ? found.name : prev.state }));
   };
 
+  const gstTrimmed = (form.gst_number || '').trim().toUpperCase();
+  const expectedStateCode = String(form.state_code || '').trim().padStart(2, '0');
+  const gstStateMismatch =
+    gstTrimmed.length >= 2 && expectedStateCode && gstTrimmed.slice(0, 2) !== expectedStateCode;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const error = firstError(
+      validateLength(form.company_name, 'Company name', { required: true, min: 2, max: 180 }),
+      validateGst(form.gst_number, form.state_code, { label: 'GSTIN' }),
+      validateLength(form.msme_number, 'MSME / Udyam number', { max: 40 }),
+      validateLength(form.contact_person, 'Contact person role', { max: 120 }),
+      validateLength(form.contact_person_name, 'Contact person name', { required: true, min: 2, max: 120 }),
+      validatePhone(form.phone, { required: true, label: 'Phone number' }),
+      validateEmail(form.email, { required: true, label: 'Email' }),
+      validateLength(form.address, 'Address', { required: true, min: 3, max: 500 }),
+      validateLength(form.city, 'City', { max: 100 }),
+      validatePincode(form.pincode)
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editingId) {
@@ -202,6 +231,8 @@ export default function VendorsPage() {
               <label className="erp-label">Company Name *</label>
               <input
                 required
+                minLength={2}
+                maxLength={180}
                 value={form.company_name}
                 onChange={(e) => setForm({ ...form, company_name: e.target.value })}
                 className="erp-input"
@@ -212,13 +243,20 @@ export default function VendorsPage() {
               <input
                 value={form.gst_number}
                 onChange={(e) => setForm({ ...form, gst_number: e.target.value.toUpperCase() })}
+                maxLength={15}
                 placeholder="27AAACV1234F1Z5"
-                className="erp-input font-mono uppercase"
+                className={`erp-input font-mono uppercase ${gstStateMismatch ? 'border-red-500 focus:border-red-500' : ''}`}
               />
+              {gstStateMismatch && (
+                <p className="text-[11px] text-red-600 mt-1">
+                  GSTIN state code ({gstTrimmed.slice(0, 2)}) does not match selected state ({expectedStateCode}).
+                </p>
+              )}
             </div>
             <div>
               <label className="erp-label">MSME / Udyam Number</label>
               <input
+                maxLength={40}
                 value={form.msme_number}
                 onChange={(e) => setForm({ ...form, msme_number: e.target.value })}
                 placeholder="UDYAM-MH-01-0012345"
@@ -228,6 +266,7 @@ export default function VendorsPage() {
             <div>
               <label className="erp-label">Contact Person Role / Title</label>
               <input
+                maxLength={120}
                 value={form.contact_person}
                 onChange={(e) => setForm({ ...form, contact_person: e.target.value })}
                 placeholder="e.g. Accounts Manager"
@@ -238,6 +277,8 @@ export default function VendorsPage() {
               <label className="erp-label">Contact Person Name *</label>
               <input
                 required
+                minLength={2}
+                maxLength={120}
                 value={form.contact_person_name}
                 onChange={(e) => setForm({ ...form, contact_person_name: e.target.value })}
                 className="erp-input"
@@ -246,7 +287,10 @@ export default function VendorsPage() {
             <div>
               <label className="erp-label">Phone *</label>
               <input
+                type="tel"
                 required
+                maxLength={25}
+                placeholder="+91 9876543210"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="erp-input"
@@ -257,6 +301,7 @@ export default function VendorsPage() {
               <input
                 type="email"
                 required
+                maxLength={150}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="erp-input"
@@ -266,6 +311,8 @@ export default function VendorsPage() {
               <label className="erp-label">Address *</label>
               <textarea
                 required
+                minLength={3}
+                maxLength={500}
                 rows={2}
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -280,6 +327,7 @@ export default function VendorsPage() {
               <div>
                 <label className="erp-label">City</label>
                 <input
+                  maxLength={100}
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
                   className="erp-input"
@@ -288,8 +336,11 @@ export default function VendorsPage() {
               <div>
                 <label className="erp-label">Pincode</label>
                 <input
+                  maxLength={6}
+                  inputMode="numeric"
+                  placeholder="400051"
                   value={form.pincode}
-                  onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                  onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })}
                   className="erp-input"
                 />
               </div>

@@ -6,6 +6,7 @@ import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
+import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
@@ -56,6 +57,15 @@ export default function TaxSettingsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const error = firstError(
+      validateLength(form.name, 'Tax slab name', { required: true, min: 2, max: 80 }),
+      validateNumberRange(form.rate, 'GST rate', { required: true, min: 0, max: 100 }),
+      validateLength(form.description, 'Description', { max: 255 })
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editingId) {
@@ -130,7 +140,7 @@ export default function TaxSettingsPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="erp-label">Tax Slab Name *</label>
-            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. GST 18%" className="erp-input" />
+            <input required minLength={2} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. GST 18%" className="erp-input" />
           </div>
           <div>
             <label className="erp-label">Total GST Rate (%) *</label>
@@ -141,7 +151,7 @@ export default function TaxSettingsPage() {
           </div>
           <div>
             <label className="erp-label">Description</label>
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
+            <input maxLength={255} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
           </div>
           <div className="flex items-center gap-6">
             <label className="inline-flex items-center gap-2 text-[13.5px] text-slate-700 cursor-pointer">

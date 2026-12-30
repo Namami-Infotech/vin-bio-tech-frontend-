@@ -7,6 +7,12 @@ import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import {
+  firstError,
+  validateEmail,
+  validateLength,
+  validatePhone,
+} from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
@@ -65,6 +71,21 @@ export default function UsersPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const error = firstError(
+      validateLength(form.full_name, 'Full name', { required: true, min: 2, max: 120 }),
+      validateEmail(form.email, { required: true, label: 'Email' }),
+      validatePhone(form.phone, { required: false, label: 'Phone number' }),
+      !form.role_id ? 'Role is required' : null,
+      !editingId
+        ? validateLength(form.password, 'Password', { required: true, min: 6, max: 128 })
+        : form.password
+        ? validateLength(form.password, 'Password', { required: false, min: 6, max: 128 })
+        : null
+    );
+    if (error) {
+      addToast(error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editingId) {
@@ -157,15 +178,15 @@ export default function UsersPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="erp-label">Full Name *</label>
-              <input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="erp-input" />
+              <input required minLength={2} maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="erp-input" />
             </div>
             <div>
               <label className="erp-label">Email *</label>
-              <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="erp-input" />
+              <input type="email" required maxLength={150} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="erp-input" />
             </div>
             <div>
               <label className="erp-label">Phone</label>
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="erp-input" />
+              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="erp-input" />
             </div>
             <div>
               <label className="erp-label">Role *</label>
@@ -179,7 +200,7 @@ export default function UsersPage() {
               <label className="erp-label">
                 Password {editingId ? '(Leave blank to keep)' : '*'}
               </label>
-              <input type="password" required={!editingId} minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="erp-input" />
+              <input type="password" required={!editingId} minLength={6} maxLength={128} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="erp-input" />
             </div>
           </div>
           <label className="inline-flex items-center gap-2 text-[13.5px] text-slate-700 cursor-pointer">
