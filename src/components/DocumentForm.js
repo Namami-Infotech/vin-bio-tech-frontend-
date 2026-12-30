@@ -126,14 +126,20 @@ export default function DocumentForm({
     setTaxType(String(p.state_code).padStart(2, '0') === String(companyStateCode).padStart(2, '0') ? 'IGST' : 'CGST_SGST');
   };
 
+  const hasBillingAddress = Boolean(billingAddress.trim());
+
   const handleBillingAddressChange = (value) => {
     setBillingAddress(value);
-    if (sameAsBilling) {
+    if (!value.trim() && sameAsBilling) {
+      setSameAsBilling(false);
+      setShippingAddress('');
+    } else if (sameAsBilling) {
       setShippingAddress(value);
     }
   };
 
   const handleSameAsBillingChange = (checked) => {
+    if (checked && !billingAddress.trim()) return;
     setSameAsBilling(checked);
     if (checked) {
       setShippingAddress(billingAddress);
@@ -419,12 +425,18 @@ export default function DocumentForm({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="erp-label !mb-0">Shipping Address *</label>
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+              <label
+                title={hasBillingAddress ? '' : 'Enter billing address first'}
+                className={`inline-flex items-center gap-1.5 text-xs text-slate-600 select-none ${
+                  hasBillingAddress ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={sameAsBilling}
+                  disabled={!hasBillingAddress}
                   onChange={(e) => handleSameAsBillingChange(e.target.checked)}
-                  className="rounded border-slate-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
+                  className="rounded border-slate-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)] disabled:cursor-not-allowed"
                 />
                 <span>Same as Billing Address</span>
               </label>
