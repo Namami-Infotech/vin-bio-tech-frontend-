@@ -5,8 +5,15 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
-import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
+import {
+  firstError,
+  inputErrorClass,
+  validateLength,
+  validateNumberRange,
+  visibleFieldError,
+} from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
@@ -20,6 +27,7 @@ export default function TaxSettingsPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const fetchRates = useCallback(async () => {
     setLoading(true);
@@ -39,12 +47,14 @@ export default function TaxSettingsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSubmitted(false);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (r) => {
     setEditingId(r.id);
+    setSubmitted(false);
     setForm({
       name: r.name,
       rate: String(Number(r.rate)),
@@ -55,13 +65,20 @@ export default function TaxSettingsPage() {
     setModalOpen(true);
   };
 
+  const rawErrors = {
+    name: validateLength(form.name, 'Tax slab name', { required: true, min: 2, max: 80 }),
+    rate: validateNumberRange(form.rate, 'GST rate', { required: true, min: 0, max: 100 }),
+    description: validateLength(form.description, 'Description', { max: 255 }),
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.name, 'Tax slab name', { required: true, min: 2, max: 80 }),
-      validateNumberRange(form.rate, 'GST rate', { required: true, min: 0, max: 100 }),
-      validateLength(form.description, 'Description', { max: 255 })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -137,21 +154,24 @@ export default function TaxSettingsPage() {
       <DataTable columns={columns} data={rates} loading={loading} />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit GST Rate' : 'Add GST Rate'}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label className="erp-label">Tax Slab Name *</label>
-            <input required minLength={2} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. GST 18%" className="erp-input" />
+            <input required minLength={2} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. GST 18%" className={`erp-input ${inputErrorClass(fieldErrors.name)}`} />
+            <FieldError error={fieldErrors.name} />
           </div>
           <div>
             <label className="erp-label">Total GST Rate (%) *</label>
-            <input type="number" step="0.01" min="0" max="100" required value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} className="erp-input tabular-nums" />
+            <input type="number" step="0.01" min="0" max="100" required value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.rate)}`} />
+            <FieldError error={fieldErrors.rate} />
             <p className="text-xs text-slate-500 mt-1">
               Auto-split: CGST {Number(form.rate || 0) / 2}% + SGST {Number(form.rate || 0) / 2}% | IGST {Number(form.rate || 0)}%
             </p>
           </div>
           <div>
             <label className="erp-label">Description</label>
-            <input maxLength={255} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
+            <input maxLength={255} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.description)}`} />
+            <FieldError error={fieldErrors.description} />
           </div>
           <div className="flex items-center gap-6">
             <label className="inline-flex items-center gap-2 text-[13.5px] text-slate-700 cursor-pointer">

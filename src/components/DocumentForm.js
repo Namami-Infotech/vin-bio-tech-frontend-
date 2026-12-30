@@ -4,8 +4,15 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '@/lib/api';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import StateSelect from '@/components/StateSelect';
+import FieldError from '@/components/FieldError';
 import { computeLinePreview, formatCurrency, round2 } from '@/lib/format';
-import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
+import {
+  firstError,
+  inputErrorClass,
+  validateLength,
+  validateNumberRange,
+  visibleFieldError,
+} from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Trash2, Save } from 'lucide-react';
 
@@ -68,6 +75,7 @@ export default function DocumentForm({
   const [taxType, setTaxType] = useState(initialData?.tax_type || 'IGST');
   const [notes, setNotes] = useState(initialData?.notes || '');
   const [terms, setTerms] = useState(initialData?.terms_conditions || '');
+  const [submitted, setSubmitted] = useState(false);
   const [lines, setLines] = useState(
     initialData?.items?.length
       ? initialData.items.map((i) => ({
@@ -204,35 +212,64 @@ export default function DocumentForm({
     };
   }, [lines, taxType]);
 
+  const rawHeaderErrors = {
+    partyId: !partyId ? `Please select a ${isClientParty ? 'Client' : 'Vendor'}` : null,
+    docDate: !docDate ? `${isInvoice ? 'Invoice' : 'PO'} date is required` : null,
+    secondaryDate:
+      isInvoice && !secondaryDate
+        ? 'Due date is required'
+        : isInvoice && secondaryDate && secondaryDate < docDate
+        ? 'Due date cannot be earlier than invoice date'
+        : !isInvoice && secondaryDate && secondaryDate < docDate
+        ? 'Expected delivery date cannot be earlier than PO date'
+        : null,
+    vendorInvoiceNo:
+      mode === 'purchase_invoice'
+        ? validateLength(vendorInvoiceNo, 'Vendor invoice ref no.', { max: 80 })
+        : null,
+    billingAddress: validateLength(billingAddress, 'Billing address', { required: true, min: 3, max: 500 }),
+    shippingAddress: validateLength(shippingAddress, 'Shipping address', { required: true, min: 3, max: 500 }),
+  };
+
+  const headerErrors = {
+    partyId: visibleFieldError(rawHeaderErrors.partyId, partyId, submitted),
+    docDate: visibleFieldError(rawHeaderErrors.docDate, docDate, submitted),
+    secondaryDate: visibleFieldError(rawHeaderErrors.secondaryDate, secondaryDate, submitted),
+    vendorInvoiceNo: visibleFieldError(rawHeaderErrors.vendorInvoiceNo, vendorInvoiceNo, submitted),
+    billingAddress: visibleFieldError(rawHeaderErrors.billingAddress, billingAddress, submitted),
+    shippingAddress: visibleFieldError(rawHeaderErrors.shippingAddress, shippingAddress, submitted),
+  };
+
+  const rawLineErrors = lines.map((l, i) => {
+    const rowNum = i + 1;
+    return {
+      item_name: validateLength(l.item_name, `Item #${rowNum} name`, { required: true, min: 1, max: 180 }),
+      hsn_sac: validateLength(l.hsn_sac, `Item #${rowNum} HSN/SAC`, { required: true, min: 1, max: 20 }),
+      quantity: validateNumberRange(l.quantity, `Item #${rowNum} quantity`, { required: true, min: 0, strictMin: true }),
+      unit: validateLength(l.unit, `Item #${rowNum} unit`, { required: true, min: 1, max: 30 }),
+      rate: validateNumberRange(l.rate, `Item #${rowNum} rate`, { required: true, min: 0 }),
+      discount_percent: validateNumberRange(l.discount_percent, `Item #${rowNum} discount`, { min: 0, max: 100 }),
+      gst_rate: validateNumberRange(l.gst_rate, `Item #${rowNum} GST rate`, { required: true, min: 0, max: 100 }),
+    };
+  });
+
+  const lineErrors = rawLineErrors.map((errObj, i) =>
+    Object.fromEntries(
+      Object.entries(errObj).map(([k, err]) => [k, visibleFieldError(err, lines[i][k], submitted)])
+    )
+  );
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
-    const headerError = firstError(
-      !partyId ? `Please select a ${isClientParty ? 'Client' : 'Vendor'}` : null,
-      !docDate ? `${isInvoice ? 'Invoice' : 'PO'} date is required` : null,
-      isInvoice && !secondaryDate ? 'Due date is required' : null,
-      isInvoice && secondaryDate && secondaryDate < docDate ? 'Due date cannot be earlier than invoice date' : null,
-      !isInvoice && secondaryDate && secondaryDate < docDate ? 'Expected delivery date cannot be earlier than PO date' : null,
-      mode === 'purchase_invoice' ? validateLength(vendorInvoiceNo, 'Vendor invoice ref no.', { max: 80 }) : null,
-      validateLength(billingAddress, 'Billing address', { required: true, min: 3, max: 500 }),
-      validateLength(shippingAddress, 'Shipping address', { required: true, min: 3, max: 500 })
-    );
+    setSubmitted(true);
+    const headerError = firstError(...Object.values(rawHeaderErrors));
     if (headerError) {
       addToast(headerError, 'error');
       return;
     }
 
-    for (let i = 0; i < lines.length; i += 1) {
-      const l = lines[i];
-      const rowNum = i + 1;
-      const lineError = firstError(
-        validateLength(l.item_name, `Item #${rowNum} name`, { required: true, min: 1, max: 180 }),
-        validateLength(l.hsn_sac, `Item #${rowNum} HSN/SAC`, { required: true, min: 1, max: 20 }),
-        validateNumberRange(l.quantity, `Item #${rowNum} quantity`, { required: true, min: 0, strictMin: true }),
-        validateLength(l.unit, `Item #${rowNum} unit`, { required: true, min: 1, max: 30 }),
-        validateNumberRange(l.rate, `Item #${rowNum} rate`, { required: true, min: 0 }),
-        validateNumberRange(l.discount_percent, `Item #${rowNum} discount`, { min: 0, max: 100 }),
-        validateNumberRange(l.gst_rate, `Item #${rowNum} GST rate`, { required: true, min: 0, max: 100 })
-      );
+    for (let i = 0; i < rawLineErrors.length; i += 1) {
+      const lineError = firstError(...Object.values(rawLineErrors[i]));
       if (lineError) {
         addToast(lineError, 'error');
         return;
@@ -276,7 +313,7 @@ export default function DocumentForm({
   };
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-5">
+    <form onSubmit={handleFormSubmit} noValidate className="space-y-5">
       {/* Header & Party */}
       <div className="erp-card p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -288,7 +325,7 @@ export default function DocumentForm({
               required
               value={partyId}
               onChange={(e) => handlePartySelect(e.target.value)}
-              className="erp-input"
+              className={`erp-input ${inputErrorClass(headerErrors.partyId)}`}
             >
               <option value="">-- Choose {isClientParty ? 'Client' : 'Vendor'} --</option>
               {parties.map((p) => (
@@ -297,6 +334,7 @@ export default function DocumentForm({
                 </option>
               ))}
             </select>
+            <FieldError error={headerErrors.partyId} />
           </div>
 
           <div>
@@ -308,8 +346,9 @@ export default function DocumentForm({
               required
               value={docDate}
               onChange={(e) => setDocDate(e.target.value)}
-              className="erp-input"
+              className={`erp-input ${inputErrorClass(headerErrors.docDate)}`}
             />
+            <FieldError error={headerErrors.docDate} />
           </div>
 
           <div>
@@ -321,8 +360,9 @@ export default function DocumentForm({
               required={isInvoice}
               value={secondaryDate}
               onChange={(e) => setSecondaryDate(e.target.value)}
-              className="erp-input"
+              className={`erp-input ${inputErrorClass(headerErrors.secondaryDate)}`}
             />
+            <FieldError error={headerErrors.secondaryDate} />
           </div>
         </div>
 
@@ -340,8 +380,9 @@ export default function DocumentForm({
                 value={vendorInvoiceNo}
                 onChange={(e) => setVendorInvoiceNo(e.target.value)}
                 placeholder="Supplier bill number"
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(headerErrors.vendorInvoiceNo)}`}
               />
+              <FieldError error={headerErrors.vendorInvoiceNo} />
             </div>
           )}
         </div>
@@ -354,8 +395,9 @@ export default function DocumentForm({
               rows={2}
               value={billingAddress}
               onChange={(e) => handleBillingAddressChange(e.target.value)}
-              className="erp-input"
+              className={`erp-input ${inputErrorClass(headerErrors.billingAddress)}`}
             />
+            <FieldError error={headerErrors.billingAddress} />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -376,12 +418,13 @@ export default function DocumentForm({
               value={shippingAddress}
               onChange={(e) => setShippingAddress(e.target.value)}
               readOnly={sameAsBilling}
-              className={
+              className={`${
                 sameAsBilling
                   ? 'erp-input bg-slate-50 text-slate-600 cursor-not-allowed'
                   : 'erp-input'
-              }
+              } ${inputErrorClass(headerErrors.shippingAddress)}`}
             />
+            <FieldError error={headerErrors.shippingAddress} />
           </div>
         </div>
       </div>
@@ -447,11 +490,13 @@ export default function DocumentForm({
                   <td className="p-2.5 space-y-1">
                     <input
                       required
+                      maxLength={180}
                       placeholder="Item name"
                       value={line.item_name}
                       onChange={(e) => updateLine(idx, 'item_name', e.target.value)}
-                      className="erp-input-sm"
+                      className={`erp-input-sm ${inputErrorClass(lineErrors[idx]?.item_name)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.item_name} />
                     <input
                       placeholder="Optional description"
                       value={line.description}
@@ -462,10 +507,12 @@ export default function DocumentForm({
                   <td className="p-2.5">
                     <input
                       required
+                      maxLength={20}
                       value={line.hsn_sac}
                       onChange={(e) => updateLine(idx, 'hsn_sac', e.target.value)}
-                      className="erp-input-sm font-mono"
+                      className={`erp-input-sm font-mono ${inputErrorClass(lineErrors[idx]?.hsn_sac)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.hsn_sac} />
                   </td>
                   <td className="p-2.5">
                     <input
@@ -475,16 +522,19 @@ export default function DocumentForm({
                       required
                       value={line.quantity}
                       onChange={(e) => updateLine(idx, 'quantity', e.target.value)}
-                      className="erp-input-sm text-right tabular-nums"
+                      className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.quantity)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.quantity} />
                   </td>
                   <td className="p-2.5">
                     <input
                       required
+                      maxLength={30}
                       value={line.unit}
                       onChange={(e) => updateLine(idx, 'unit', e.target.value)}
-                      className="erp-input-sm"
+                      className={`erp-input-sm ${inputErrorClass(lineErrors[idx]?.unit)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.unit} />
                   </td>
                   <td className="p-2.5">
                     <input
@@ -494,8 +544,9 @@ export default function DocumentForm({
                       required
                       value={line.rate}
                       onChange={(e) => updateLine(idx, 'rate', e.target.value)}
-                      className="erp-input-sm text-right tabular-nums"
+                      className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.rate)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.rate} />
                   </td>
                   <td className="p-2.5">
                     <input
@@ -505,8 +556,9 @@ export default function DocumentForm({
                       max="100"
                       value={line.discount_percent}
                       onChange={(e) => updateLine(idx, 'discount_percent', e.target.value)}
-                      className="erp-input-sm text-right tabular-nums"
+                      className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.discount_percent)}`}
                     />
+                    <FieldError error={lineErrors[idx]?.discount_percent} />
                   </td>
                   <td className="p-2.5">
                     <select

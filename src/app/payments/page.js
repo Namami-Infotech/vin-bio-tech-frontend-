@@ -5,9 +5,16 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
-import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
+import {
+  firstError,
+  inputErrorClass,
+  validateLength,
+  validateNumberRange,
+  visibleFieldError,
+} from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Trash2 } from 'lucide-react';
 
@@ -23,6 +30,7 @@ export default function PaymentsPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
     invoice_id: '',
     payment_date: new Date().toISOString().slice(0, 10),
@@ -55,6 +63,7 @@ export default function PaymentsPage() {
       const res = await apiFetch('/invoices?limit=100');
       const unpaid = (res.data || []).filter((i) => Number(i.balance_due) > 0 && i.status !== 'cancelled');
       setOpenInvoices(unpaid);
+      setSubmitted(false);
       setForm({
         invoice_id: '',
         payment_date: new Date().toISOString().slice(0, 10),
@@ -79,17 +88,24 @@ export default function PaymentsPage() {
   };
 
   const selectedInvoice = openInvoices.find((i) => String(i.id) === String(form.invoice_id));
+  const maxAmount = selectedInvoice ? Number(selectedInvoice.balance_due) : Infinity;
+
+  const rawErrors = {
+    invoice_id: !form.invoice_id ? 'Please select an invoice' : null,
+    payment_date: !form.payment_date ? 'Payment date is required' : null,
+    amount: validateNumberRange(form.amount, 'Payment amount', { required: true, min: 0, strictMin: true, max: maxAmount }),
+    reference_number: validateLength(form.reference_number, 'Reference / UTR', { max: 100 }),
+    notes: validateLength(form.notes, 'Notes', { max: 500 }),
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const maxAmount = selectedInvoice ? Number(selectedInvoice.balance_due) : Infinity;
-    const error = firstError(
-      !form.invoice_id ? 'Please select an invoice' : null,
-      !form.payment_date ? 'Payment date is required' : null,
-      validateNumberRange(form.amount, 'Payment amount', { required: true, min: 0, strictMin: true, max: maxAmount }),
-      validateLength(form.reference_number, 'Reference / UTR', { max: 100 }),
-      validateLength(form.notes, 'Notes', { max: 500 })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -185,10 +201,10 @@ export default function PaymentsPage() {
       />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Record Payment">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label className="erp-label">Select Invoice *</label>
-            <select required value={form.invoice_id} onChange={(e) => handleInvoiceSelect(e.target.value)} className="erp-input">
+            <select required value={form.invoice_id} onChange={(e) => handleInvoiceSelect(e.target.value)} className={`erp-input ${inputErrorClass(fieldErrors.invoice_id)}`}>
               <option value="">-- Choose Unpaid / Partially Paid Invoice --</option>
               {openInvoices.map((inv) => (
                 <option key={inv.id} value={inv.id}>
@@ -196,11 +212,13 @@ export default function PaymentsPage() {
                 </option>
               ))}
             </select>
+            <FieldError error={fieldErrors.invoice_id} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="erp-label">Payment Date *</label>
-              <input type="date" required value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} className="erp-input" />
+              <input type="date" required value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.payment_date)}`} />
+              <FieldError error={fieldErrors.payment_date} />
             </div>
             <div>
               <label className="erp-label">Amount (₹) *</label>
@@ -212,8 +230,9 @@ export default function PaymentsPage() {
                 required
                 value={form.amount}
                 onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                className="erp-input tabular-nums"
+                className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.amount)}`}
               />
+              <FieldError error={fieldErrors.amount} />
             </div>
             <div>
               <label className="erp-label">Method *</label>
@@ -228,12 +247,14 @@ export default function PaymentsPage() {
             </div>
             <div>
               <label className="erp-label">Reference / UTR</label>
-              <input maxLength={100} value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} className="erp-input" />
+              <input maxLength={100} value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.reference_number)}`} />
+              <FieldError error={fieldErrors.reference_number} />
             </div>
           </div>
           <div>
             <label className="erp-label">Notes</label>
-            <textarea rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="erp-input" />
+            <textarea rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.notes)}`} />
+            <FieldError error={fieldErrors.notes} />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-default)]">
             <button type="button" onClick={() => setModalOpen(false)} className="erp-btn erp-btn-secondary">Cancel</button>

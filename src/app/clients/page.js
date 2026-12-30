@@ -5,14 +5,17 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
+  inputErrorClass,
   validateEmail,
   validateGst,
   validateLength,
   validatePhone,
+  visibleFieldError,
 } from '@/lib/validation';
 import StateSelect from '@/components/StateSelect';
 import { useToast } from '@/components/ToastContext';
@@ -47,6 +50,7 @@ export default function ClientsPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const fetchClients = useCallback(async () => {
     setLoading(true);
@@ -68,12 +72,14 @@ export default function ClientsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSubmitted(false);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (c) => {
     setEditingId(c.id);
+    setSubmitted(false);
     setForm({
       client_name: c.client_name || '',
       email: c.email || '',
@@ -98,20 +104,26 @@ export default function ClientsPage() {
     setForm((prev) => ({ ...prev, state_code: code, state: found ? found.name : prev.state }));
   };
 
-  const gstTrimmed = (form.gst_number || '').trim().toUpperCase();
-  const expectedStateCode = String(form.state_code || '').trim().padStart(2, '0');
-  const gstStateMismatch =
-    gstTrimmed.length >= 2 && expectedStateCode && gstTrimmed.slice(0, 2) !== expectedStateCode;
+  const rawErrors = {
+    client_name: validateLength(form.client_name, 'Client name', { required: true, min: 2, max: 180 }),
+    contact_person: validateLength(form.contact_person, 'Contact person', { required: true, min: 2, max: 120 }),
+    gst_number: validateGst(form.gst_number, form.state_code, { label: 'GSTIN' }),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    phone_number: validatePhone(form.phone_number, { required: true, label: 'Phone number' }),
+  };
+
+  const fieldErrors = {
+    client_name: visibleFieldError(rawErrors.client_name, form.client_name, submitted),
+    contact_person: visibleFieldError(rawErrors.contact_person, form.contact_person, submitted),
+    gst_number: visibleFieldError(rawErrors.gst_number, form.gst_number, submitted),
+    email: visibleFieldError(rawErrors.email, form.email, submitted),
+    phone_number: visibleFieldError(rawErrors.phone_number, form.phone_number, submitted),
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.client_name, 'Client name', { required: true, min: 2, max: 180 }),
-      validateLength(form.contact_person, 'Contact person', { required: true, min: 2, max: 120 }),
-      validateGst(form.gst_number, form.state_code, { label: 'GSTIN' }),
-      validateEmail(form.email, { required: true, label: 'Email' }),
-      validatePhone(form.phone_number, { required: true, label: 'Phone number' })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -210,7 +222,7 @@ export default function ClientsPage() {
       />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Client' : 'Add New Client'} maxWidth="max-w-3xl">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="erp-label">Client Name *</label>
@@ -220,8 +232,9 @@ export default function ClientsPage() {
                 maxLength={180}
                 value={form.client_name}
                 onChange={(e) => setForm({ ...form, client_name: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.client_name)}`}
               />
+              <FieldError error={fieldErrors.client_name} />
             </div>
             <div>
               <label className="erp-label">Contact Person *</label>
@@ -231,8 +244,9 @@ export default function ClientsPage() {
                 maxLength={120}
                 value={form.contact_person}
                 onChange={(e) => setForm({ ...form, contact_person: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.contact_person)}`}
               />
+              <FieldError error={fieldErrors.contact_person} />
             </div>
             <div>
               <label className="erp-label">GST Number (GSTIN)</label>
@@ -241,13 +255,9 @@ export default function ClientsPage() {
                 onChange={(e) => setForm({ ...form, gst_number: e.target.value.toUpperCase() })}
                 maxLength={15}
                 placeholder="27AAACV1234F1Z5"
-                className={`erp-input font-mono uppercase ${gstStateMismatch ? 'border-red-500 focus:border-red-500' : ''}`}
+                className={`erp-input font-mono uppercase ${inputErrorClass(fieldErrors.gst_number)}`}
               />
-              {gstStateMismatch && (
-                <p className="text-[11px] text-red-600 mt-1">
-                  GSTIN state code ({gstTrimmed.slice(0, 2)}) does not match selected state ({expectedStateCode}).
-                </p>
-              )}
+              <FieldError error={fieldErrors.gst_number} />
             </div>
             <div>
               <label className="erp-label">Email *</label>
@@ -257,8 +267,9 @@ export default function ClientsPage() {
                 maxLength={150}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.email)}`}
               />
+              <FieldError error={fieldErrors.email} />
             </div>
             <div>
               <label className="erp-label">Phone Number *</label>
@@ -269,8 +280,9 @@ export default function ClientsPage() {
                 placeholder="+91 9876543210"
                 value={form.phone_number}
                 onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.phone_number)}`}
               />
+              <FieldError error={fieldErrors.phone_number} />
             </div>
             <div>
               <label className="erp-label">State &amp; GST Code *</label>

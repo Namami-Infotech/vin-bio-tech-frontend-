@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import AppShell from '@/components/AppShell';
+import FieldError from '@/components/FieldError';
 import { apiFetch, getAssetUrl } from '@/lib/api';
 import { useAuth } from '@/components/AuthContext';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
+  inputErrorClass,
   validateEmail,
   validateGst,
   validateIfsc,
@@ -15,6 +17,7 @@ import {
   validatePan,
   validatePhone,
   validatePincode,
+  visibleFieldError,
 } from '@/lib/validation';
 import StateSelect from '@/components/StateSelect';
 import { useToast } from '@/components/ToastContext';
@@ -25,6 +28,7 @@ export default function CompanySettingsPage() {
   const { setBranding } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [form, setForm] = useState({
     company_name: '',
@@ -118,37 +122,39 @@ export default function CompanySettingsPage() {
     }
   };
 
-  const gstTrimmed = (form.gstin || '').trim().toUpperCase();
-  const expectedStateCode = String(form.state_code || '').trim().padStart(2, '0');
-  const gstStateMismatch =
-    gstTrimmed.length >= 2 && expectedStateCode && gstTrimmed.slice(0, 2) !== expectedStateCode;
+  const rawErrors = {
+    company_name: validateLength(form.company_name, 'Company name', { required: true, min: 2, max: 180 }),
+    gstin: validateGst(form.gstin, form.state_code, { label: 'GSTIN' }),
+    pan: validatePan(form.pan),
+    msme_number: validateLength(form.msme_number, 'MSME number', { max: 40 }),
+    registered_address: validateLength(form.registered_address, 'Registered address', { required: true, min: 3, max: 500 }),
+    city: validateLength(form.city, 'City', { max: 100 }),
+    pincode: validatePincode(form.pincode),
+    email: validateEmail(form.email, { required: false, label: 'Email' }),
+    phone: validatePhone(form.phone, { required: false, label: 'Phone number' }),
+    default_gst_rate: validateNumberRange(form.default_gst_rate, 'Default GST rate', { required: true, min: 0, max: 100 }),
+    bank_name: validateLength(form.bank_name, 'Bank name', { max: 150 }),
+    bank_account_name: validateLength(form.bank_account_name, 'Account holder name', { max: 150 }),
+    bank_account_number: validateLength(form.bank_account_number, 'Account number', { max: 50 }),
+    bank_ifsc: validateIfsc(form.bank_ifsc),
+    bank_branch: validateLength(form.bank_branch, 'Branch', { max: 150 }),
+    sales_invoice_prefix: validateLength(form.sales_invoice_prefix, 'Sales invoice prefix', { required: true, min: 1, max: 30 }),
+    purchase_invoice_prefix: validateLength(form.purchase_invoice_prefix, 'Purchase invoice prefix', { required: true, min: 1, max: 30 }),
+    client_po_prefix: validateLength(form.client_po_prefix, 'Client PO prefix', { required: true, min: 1, max: 30 }),
+    vendor_po_prefix: validateLength(form.vendor_po_prefix, 'Vendor PO prefix', { required: true, min: 1, max: 30 }),
+    client_prefix: validateLength(form.client_prefix, 'Client ID prefix', { required: true, min: 1, max: 30 }),
+    vendor_prefix: validateLength(form.vendor_prefix, 'Vendor ID prefix', { required: true, min: 1, max: 30 }),
+    user_prefix: validateLength(form.user_prefix, 'User ID prefix', { required: true, min: 1, max: 30 }),
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
 
   const handleSave = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.company_name, 'Company name', { required: true, min: 2, max: 180 }),
-      validateGst(form.gstin, form.state_code, { label: 'GSTIN' }),
-      validatePan(form.pan),
-      validateLength(form.msme_number, 'MSME number', { max: 40 }),
-      validateLength(form.registered_address, 'Registered address', { required: true, min: 3, max: 500 }),
-      validateLength(form.city, 'City', { max: 100 }),
-      validatePincode(form.pincode),
-      validateEmail(form.email, { required: false, label: 'Email' }),
-      validatePhone(form.phone, { required: false, label: 'Phone number' }),
-      validateNumberRange(form.default_gst_rate, 'Default GST rate', { required: true, min: 0, max: 100 }),
-      validateLength(form.bank_name, 'Bank name', { max: 150 }),
-      validateLength(form.bank_account_name, 'Account holder name', { max: 150 }),
-      validateLength(form.bank_account_number, 'Account number', { max: 50 }),
-      validateIfsc(form.bank_ifsc),
-      validateLength(form.bank_branch, 'Branch', { max: 150 }),
-      validateLength(form.sales_invoice_prefix, 'Sales invoice prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.purchase_invoice_prefix, 'Purchase invoice prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.client_po_prefix, 'Client PO prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.vendor_po_prefix, 'Vendor PO prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.client_prefix, 'Client ID prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.vendor_prefix, 'Vendor ID prefix', { required: true, min: 1, max: 30 }),
-      validateLength(form.user_prefix, 'User ID prefix', { required: true, min: 1, max: 30 })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -181,14 +187,15 @@ export default function CompanySettingsPage() {
       title="Company Settings"
       subtitle="Configure company identity, GSTIN, bank details, numbering prefixes, and PDF templates"
     >
-      <form onSubmit={handleSave} className="space-y-5">
+      <form onSubmit={handleSave} noValidate className="space-y-5">
         {/* Company Identity & Tax */}
         <div className="erp-section-card">
           <div className="erp-section-header">Company &amp; Statutory Details</div>
           <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
               <label className="erp-label">Company Name *</label>
-              <input required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} className="erp-input" />
+              <input required minLength={2} maxLength={180} value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.company_name)}`} />
+              <FieldError error={fieldErrors.company_name} />
             </div>
             <div>
               <label className="erp-label">Company Logo</label>
@@ -221,25 +228,24 @@ export default function CompanySettingsPage() {
                 placeholder="27AAACV1234F1Z5"
                 value={form.gstin}
                 onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
-                className={`erp-input font-mono uppercase ${gstStateMismatch ? 'border-red-500 focus:border-red-500' : ''}`}
+                className={`erp-input font-mono uppercase ${inputErrorClass(fieldErrors.gstin)}`}
               />
-              {gstStateMismatch && (
-                <p className="text-[11px] text-red-600 mt-1">
-                  GSTIN state code ({gstTrimmed.slice(0, 2)}) does not match selected state ({expectedStateCode}).
-                </p>
-              )}
+              <FieldError error={fieldErrors.gstin} />
             </div>
             <div>
               <label className="erp-label">PAN</label>
-              <input maxLength={10} placeholder="AAACV1234F" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} className="erp-input font-mono uppercase" />
+              <input maxLength={10} placeholder="AAACV1234F" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} className={`erp-input font-mono uppercase ${inputErrorClass(fieldErrors.pan)}`} />
+              <FieldError error={fieldErrors.pan} />
             </div>
             <div>
               <label className="erp-label">MSME Number</label>
-              <input maxLength={40} value={form.msme_number} onChange={(e) => setForm({ ...form, msme_number: e.target.value })} className="erp-input" />
+              <input maxLength={40} value={form.msme_number} onChange={(e) => setForm({ ...form, msme_number: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.msme_number)}`} />
+              <FieldError error={fieldErrors.msme_number} />
             </div>
             <div className="md:col-span-3">
               <label className="erp-label">Registered Address *</label>
-              <textarea required minLength={3} maxLength={500} rows={2} value={form.registered_address} onChange={(e) => setForm({ ...form, registered_address: e.target.value })} className="erp-input" />
+              <textarea required minLength={3} maxLength={500} rows={2} value={form.registered_address} onChange={(e) => setForm({ ...form, registered_address: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.registered_address)}`} />
+              <FieldError error={fieldErrors.registered_address} />
             </div>
             <div>
               <label className="erp-label">State &amp; GST Code *</label>
@@ -247,23 +253,28 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="erp-label">City</label>
-              <input maxLength={100} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="erp-input" />
+              <input maxLength={100} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.city)}`} />
+              <FieldError error={fieldErrors.city} />
             </div>
             <div>
               <label className="erp-label">Pincode</label>
-              <input maxLength={6} inputMode="numeric" placeholder="400051" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })} className="erp-input" />
+              <input maxLength={6} inputMode="numeric" placeholder="400051" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })} className={`erp-input ${inputErrorClass(fieldErrors.pincode)}`} />
+              <FieldError error={fieldErrors.pincode} />
             </div>
             <div>
               <label className="erp-label">Email</label>
-              <input type="email" maxLength={150} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="erp-input" />
+              <input type="email" maxLength={150} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.email)}`} />
+              <FieldError error={fieldErrors.email} />
             </div>
             <div>
               <label className="erp-label">Phone</label>
-              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="erp-input" />
+              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
+              <FieldError error={fieldErrors.phone} />
             </div>
             <div>
               <label className="erp-label">Default GST Rate (%)</label>
-              <input type="number" step="0.01" min="0" max="100" value={form.default_gst_rate} onChange={(e) => setForm({ ...form, default_gst_rate: e.target.value })} className="erp-input" />
+              <input type="number" step="0.01" min="0" max="100" value={form.default_gst_rate} onChange={(e) => setForm({ ...form, default_gst_rate: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.default_gst_rate)}`} />
+              <FieldError error={fieldErrors.default_gst_rate} />
             </div>
           </div>
         </div>
@@ -274,23 +285,28 @@ export default function CompanySettingsPage() {
           <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="erp-label">Bank Name</label>
-              <input maxLength={150} value={form.bank_name} onChange={(e) => setForm({ ...form, bank_name: e.target.value })} className="erp-input" />
+              <input maxLength={150} value={form.bank_name} onChange={(e) => setForm({ ...form, bank_name: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.bank_name)}`} />
+              <FieldError error={fieldErrors.bank_name} />
             </div>
             <div>
               <label className="erp-label">Account Holder Name</label>
-              <input maxLength={150} value={form.bank_account_name} onChange={(e) => setForm({ ...form, bank_account_name: e.target.value })} className="erp-input" />
+              <input maxLength={150} value={form.bank_account_name} onChange={(e) => setForm({ ...form, bank_account_name: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.bank_account_name)}`} />
+              <FieldError error={fieldErrors.bank_account_name} />
             </div>
             <div>
               <label className="erp-label">Account Number</label>
-              <input maxLength={50} inputMode="numeric" value={form.bank_account_number} onChange={(e) => setForm({ ...form, bank_account_number: e.target.value })} className="erp-input font-mono" />
+              <input maxLength={50} inputMode="numeric" value={form.bank_account_number} onChange={(e) => setForm({ ...form, bank_account_number: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.bank_account_number)}`} />
+              <FieldError error={fieldErrors.bank_account_number} />
             </div>
             <div>
               <label className="erp-label">IFSC Code</label>
-              <input maxLength={11} placeholder="HDFC0000060" value={form.bank_ifsc} onChange={(e) => setForm({ ...form, bank_ifsc: e.target.value.toUpperCase() })} className="erp-input font-mono uppercase" />
+              <input maxLength={11} placeholder="HDFC0000060" value={form.bank_ifsc} onChange={(e) => setForm({ ...form, bank_ifsc: e.target.value.toUpperCase() })} className={`erp-input font-mono uppercase ${inputErrorClass(fieldErrors.bank_ifsc)}`} />
+              <FieldError error={fieldErrors.bank_ifsc} />
             </div>
             <div>
               <label className="erp-label">Branch</label>
-              <input maxLength={150} value={form.bank_branch} onChange={(e) => setForm({ ...form, bank_branch: e.target.value })} className="erp-input" />
+              <input maxLength={150} value={form.bank_branch} onChange={(e) => setForm({ ...form, bank_branch: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.bank_branch)}`} />
+              <FieldError error={fieldErrors.bank_branch} />
             </div>
           </div>
         </div>
@@ -302,31 +318,38 @@ export default function CompanySettingsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="erp-label">Sales Invoice Prefix *</label>
-                <input required maxLength={30} value={form.sales_invoice_prefix} onChange={(e) => setForm({ ...form, sales_invoice_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.sales_invoice_prefix} onChange={(e) => setForm({ ...form, sales_invoice_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.sales_invoice_prefix)}`} />
+                <FieldError error={fieldErrors.sales_invoice_prefix} />
               </div>
               <div>
                 <label className="erp-label">Purchase Invoice Prefix *</label>
-                <input required maxLength={30} value={form.purchase_invoice_prefix} onChange={(e) => setForm({ ...form, purchase_invoice_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.purchase_invoice_prefix} onChange={(e) => setForm({ ...form, purchase_invoice_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.purchase_invoice_prefix)}`} />
+                <FieldError error={fieldErrors.purchase_invoice_prefix} />
               </div>
               <div>
                 <label className="erp-label">Client PO Prefix *</label>
-                <input required maxLength={30} value={form.client_po_prefix} onChange={(e) => setForm({ ...form, client_po_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.client_po_prefix} onChange={(e) => setForm({ ...form, client_po_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.client_po_prefix)}`} />
+                <FieldError error={fieldErrors.client_po_prefix} />
               </div>
               <div>
                 <label className="erp-label">Vendor PO Prefix *</label>
-                <input required maxLength={30} value={form.vendor_po_prefix} onChange={(e) => setForm({ ...form, vendor_po_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.vendor_po_prefix} onChange={(e) => setForm({ ...form, vendor_po_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.vendor_po_prefix)}`} />
+                <FieldError error={fieldErrors.vendor_po_prefix} />
               </div>
               <div>
                 <label className="erp-label">Client ID Prefix *</label>
-                <input required maxLength={30} value={form.client_prefix} onChange={(e) => setForm({ ...form, client_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.client_prefix} onChange={(e) => setForm({ ...form, client_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.client_prefix)}`} />
+                <FieldError error={fieldErrors.client_prefix} />
               </div>
               <div>
                 <label className="erp-label">Vendor ID Prefix *</label>
-                <input required maxLength={30} value={form.vendor_prefix} onChange={(e) => setForm({ ...form, vendor_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.vendor_prefix} onChange={(e) => setForm({ ...form, vendor_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.vendor_prefix)}`} />
+                <FieldError error={fieldErrors.vendor_prefix} />
               </div>
               <div>
                 <label className="erp-label">User ID Prefix *</label>
-                <input required maxLength={30} value={form.user_prefix} onChange={(e) => setForm({ ...form, user_prefix: e.target.value })} className="erp-input font-mono" />
+                <input required maxLength={30} value={form.user_prefix} onChange={(e) => setForm({ ...form, user_prefix: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.user_prefix)}`} />
+                <FieldError error={fieldErrors.user_prefix} />
               </div>
             </div>
 

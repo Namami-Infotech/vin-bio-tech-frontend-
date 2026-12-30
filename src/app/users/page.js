@@ -5,13 +5,16 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import {
   firstError,
+  inputErrorClass,
   validateEmail,
   validateLength,
   validatePhone,
+  visibleFieldError,
 } from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
@@ -28,6 +31,7 @@ export default function UsersPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -52,12 +56,14 @@ export default function UsersPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSubmitted(false);
     setForm({ ...EMPTY_FORM, role_id: roles[0]?.id ? String(roles[0].id) : '' });
     setModalOpen(true);
   };
 
   const openEdit = (u) => {
     setEditingId(u.id);
+    setSubmitted(false);
     setForm({
       full_name: u.full_name,
       email: u.email,
@@ -69,19 +75,26 @@ export default function UsersPage() {
     setModalOpen(true);
   };
 
+  const rawErrors = {
+    full_name: validateLength(form.full_name, 'Full name', { required: true, min: 2, max: 120 }),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    phone: validatePhone(form.phone, { required: false, label: 'Phone number' }),
+    role_id: !form.role_id ? 'Role is required' : null,
+    password: !editingId
+      ? validateLength(form.password, 'Password', { required: true, min: 6, max: 128 })
+      : form.password
+      ? validateLength(form.password, 'Password', { required: false, min: 6, max: 128 })
+      : null,
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.full_name, 'Full name', { required: true, min: 2, max: 120 }),
-      validateEmail(form.email, { required: true, label: 'Email' }),
-      validatePhone(form.phone, { required: false, label: 'Phone number' }),
-      !form.role_id ? 'Role is required' : null,
-      !editingId
-        ? validateLength(form.password, 'Password', { required: true, min: 6, max: 128 })
-        : form.password
-        ? validateLength(form.password, 'Password', { required: false, min: 6, max: 128 })
-        : null
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -174,33 +187,38 @@ export default function UsersPage() {
       />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit User' : 'Add User'}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="erp-label">Full Name *</label>
-              <input required minLength={2} maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="erp-input" />
+              <input required minLength={2} maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.full_name)}`} />
+              <FieldError error={fieldErrors.full_name} />
             </div>
             <div>
               <label className="erp-label">Email *</label>
-              <input type="email" required maxLength={150} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="erp-input" />
+              <input type="email" required maxLength={150} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.email)}`} />
+              <FieldError error={fieldErrors.email} />
             </div>
             <div>
               <label className="erp-label">Phone</label>
-              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="erp-input" />
+              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
+              <FieldError error={fieldErrors.phone} />
             </div>
             <div>
               <label className="erp-label">Role *</label>
-              <select required value={form.role_id} onChange={(e) => setForm({ ...form, role_id: e.target.value })} className="erp-input">
+              <select required value={form.role_id} onChange={(e) => setForm({ ...form, role_id: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.role_id)}`}>
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>{role.name}</option>
                 ))}
               </select>
+              <FieldError error={fieldErrors.role_id} />
             </div>
             <div>
               <label className="erp-label">
                 Password {editingId ? '(Leave blank to keep)' : '*'}
               </label>
-              <input type="password" required={!editingId} minLength={6} maxLength={128} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="erp-input" />
+              <input type="password" required={!editingId} minLength={6} maxLength={128} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.password)}`} />
+              <FieldError error={fieldErrors.password} />
             </div>
           </div>
           <label className="inline-flex items-center gap-2 text-[13.5px] text-slate-700 cursor-pointer">

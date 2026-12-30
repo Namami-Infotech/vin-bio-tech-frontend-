@@ -6,15 +6,18 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
+  inputErrorClass,
   validateEmail,
   validateGst,
   validateLength,
   validatePhone,
   validatePincode,
+  visibleFieldError,
 } from '@/lib/validation';
 import StateSelect from '@/components/StateSelect';
 import { useToast } from '@/components/ToastContext';
@@ -50,6 +53,7 @@ export default function VendorsPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const fetchVendors = useCallback(async () => {
     setLoading(true);
@@ -71,12 +75,14 @@ export default function VendorsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSubmitted(false);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (v) => {
     setEditingId(v.id);
+    setSubmitted(false);
     setForm({
       company_name: v.company_name || '',
       gst_number: v.gst_number || '',
@@ -102,25 +108,27 @@ export default function VendorsPage() {
     setForm((prev) => ({ ...prev, state_code: code, state: found ? found.name : prev.state }));
   };
 
-  const gstTrimmed = (form.gst_number || '').trim().toUpperCase();
-  const expectedStateCode = String(form.state_code || '').trim().padStart(2, '0');
-  const gstStateMismatch =
-    gstTrimmed.length >= 2 && expectedStateCode && gstTrimmed.slice(0, 2) !== expectedStateCode;
+  const rawErrors = {
+    company_name: validateLength(form.company_name, 'Company name', { required: true, min: 2, max: 180 }),
+    gst_number: validateGst(form.gst_number, form.state_code, { label: 'GSTIN' }),
+    msme_number: validateLength(form.msme_number, 'MSME / Udyam number', { max: 40 }),
+    contact_person: validateLength(form.contact_person, 'Contact person role', { max: 120 }),
+    contact_person_name: validateLength(form.contact_person_name, 'Contact person name', { required: true, min: 2, max: 120 }),
+    phone: validatePhone(form.phone, { required: true, label: 'Phone number' }),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    address: validateLength(form.address, 'Address', { required: true, min: 3, max: 500 }),
+    city: validateLength(form.city, 'City', { max: 100 }),
+    pincode: validatePincode(form.pincode),
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.company_name, 'Company name', { required: true, min: 2, max: 180 }),
-      validateGst(form.gst_number, form.state_code, { label: 'GSTIN' }),
-      validateLength(form.msme_number, 'MSME / Udyam number', { max: 40 }),
-      validateLength(form.contact_person, 'Contact person role', { max: 120 }),
-      validateLength(form.contact_person_name, 'Contact person name', { required: true, min: 2, max: 120 }),
-      validatePhone(form.phone, { required: true, label: 'Phone number' }),
-      validateEmail(form.email, { required: true, label: 'Email' }),
-      validateLength(form.address, 'Address', { required: true, min: 3, max: 500 }),
-      validateLength(form.city, 'City', { max: 100 }),
-      validatePincode(form.pincode)
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -225,7 +233,7 @@ export default function VendorsPage() {
       />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Vendor' : 'Add New Vendor'} maxWidth="max-w-3xl">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="erp-label">Company Name *</label>
@@ -235,8 +243,9 @@ export default function VendorsPage() {
                 maxLength={180}
                 value={form.company_name}
                 onChange={(e) => setForm({ ...form, company_name: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.company_name)}`}
               />
+              <FieldError error={fieldErrors.company_name} />
             </div>
             <div>
               <label className="erp-label">GST Number (GSTIN)</label>
@@ -245,13 +254,9 @@ export default function VendorsPage() {
                 onChange={(e) => setForm({ ...form, gst_number: e.target.value.toUpperCase() })}
                 maxLength={15}
                 placeholder="27AAACV1234F1Z5"
-                className={`erp-input font-mono uppercase ${gstStateMismatch ? 'border-red-500 focus:border-red-500' : ''}`}
+                className={`erp-input font-mono uppercase ${inputErrorClass(fieldErrors.gst_number)}`}
               />
-              {gstStateMismatch && (
-                <p className="text-[11px] text-red-600 mt-1">
-                  GSTIN state code ({gstTrimmed.slice(0, 2)}) does not match selected state ({expectedStateCode}).
-                </p>
-              )}
+              <FieldError error={fieldErrors.gst_number} />
             </div>
             <div>
               <label className="erp-label">MSME / Udyam Number</label>
@@ -260,8 +265,9 @@ export default function VendorsPage() {
                 value={form.msme_number}
                 onChange={(e) => setForm({ ...form, msme_number: e.target.value })}
                 placeholder="UDYAM-MH-01-0012345"
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.msme_number)}`}
               />
+              <FieldError error={fieldErrors.msme_number} />
             </div>
             <div>
               <label className="erp-label">Contact Person Role / Title</label>
@@ -270,8 +276,9 @@ export default function VendorsPage() {
                 value={form.contact_person}
                 onChange={(e) => setForm({ ...form, contact_person: e.target.value })}
                 placeholder="e.g. Accounts Manager"
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.contact_person)}`}
               />
+              <FieldError error={fieldErrors.contact_person} />
             </div>
             <div>
               <label className="erp-label">Contact Person Name *</label>
@@ -281,8 +288,9 @@ export default function VendorsPage() {
                 maxLength={120}
                 value={form.contact_person_name}
                 onChange={(e) => setForm({ ...form, contact_person_name: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.contact_person_name)}`}
               />
+              <FieldError error={fieldErrors.contact_person_name} />
             </div>
             <div>
               <label className="erp-label">Phone *</label>
@@ -293,8 +301,9 @@ export default function VendorsPage() {
                 placeholder="+91 9876543210"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.phone)}`}
               />
+              <FieldError error={fieldErrors.phone} />
             </div>
             <div>
               <label className="erp-label">Email *</label>
@@ -304,8 +313,9 @@ export default function VendorsPage() {
                 maxLength={150}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.email)}`}
               />
+              <FieldError error={fieldErrors.email} />
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">Address *</label>
@@ -316,8 +326,9 @@ export default function VendorsPage() {
                 rows={2}
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="erp-input"
+                className={`erp-input ${inputErrorClass(fieldErrors.address)}`}
               />
+              <FieldError error={fieldErrors.address} />
             </div>
             <div>
               <label className="erp-label">State &amp; GST Code *</label>
@@ -330,8 +341,9 @@ export default function VendorsPage() {
                   maxLength={100}
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  className="erp-input"
+                  className={`erp-input ${inputErrorClass(fieldErrors.city)}`}
                 />
+                <FieldError error={fieldErrors.city} />
               </div>
               <div>
                 <label className="erp-label">Pincode</label>
@@ -341,8 +353,9 @@ export default function VendorsPage() {
                   placeholder="400051"
                   value={form.pincode}
                   onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })}
-                  className="erp-input"
+                  className={`erp-input ${inputErrorClass(fieldErrors.pincode)}`}
                 />
+                <FieldError error={fieldErrors.pincode} />
               </div>
             </div>
           </div>

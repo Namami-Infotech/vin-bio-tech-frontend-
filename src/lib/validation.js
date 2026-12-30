@@ -29,12 +29,12 @@ export function validatePhone(value, { required = false, label = 'Phone number' 
 export function validateGst(value, stateCode, { label = 'GSTIN' } = {}) {
   const v = String(value || '').trim().toUpperCase();
   if (!v) return null;
+  const expectedCode = String(stateCode || '').trim().padStart(2, '0');
+  if (v.length >= 2 && expectedCode && expectedCode !== '00' && v.slice(0, 2) !== expectedCode) {
+    return `${label} state code (${v.slice(0, 2)}) does not match selected state code (${expectedCode})`;
+  }
   if (!GST_REGEX.test(v)) {
     return `Invalid ${label} format (expected 15-character Indian GSTIN, e.g. 27AAACV1234F1Z5)`;
-  }
-  const expectedCode = String(stateCode || '').trim().padStart(2, '0');
-  if (expectedCode && expectedCode !== '00' && v.slice(0, 2) !== expectedCode) {
-    return `${label} state code (${v.slice(0, 2)}) does not match selected state code (${expectedCode})`;
   }
   return null;
 }
@@ -92,4 +92,22 @@ export function validateNumberRange(value, label, { required = false, min = -Inf
  */
 export function firstError(...errors) {
   return errors.find(Boolean) || null;
+}
+
+export function inputErrorClass(error) {
+  return error ? 'border-red-500 focus:border-red-500' : '';
+}
+
+export function hasErrors(errorMap) {
+  return Object.values(errorMap).some(Boolean);
+}
+
+/**
+ * Show an error immediately if the user typed something invalid,
+ * or for empty required fields only after submit attempt.
+ */
+export function visibleFieldError(error, value, submitted) {
+  if (!error) return null;
+  const hasValue = value !== '' && value !== null && value !== undefined && String(value).trim() !== '';
+  return submitted || hasValue ? error : null;
 }

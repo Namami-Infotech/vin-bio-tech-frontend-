@@ -5,9 +5,16 @@ import AppShell from '@/components/AppShell';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
+import FieldError from '@/components/FieldError';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
-import { firstError, validateLength, validateNumberRange } from '@/lib/validation';
+import {
+  firstError,
+  inputErrorClass,
+  validateLength,
+  validateNumberRange,
+  visibleFieldError,
+} from '@/lib/validation';
 import { useToast } from '@/components/ToastContext';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
@@ -37,6 +44,7 @@ export default function ItemsPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -62,12 +70,14 @@ export default function ItemsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSubmitted(false);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (i) => {
     setEditingId(i.id);
+    setSubmitted(false);
     setForm({
       sku: i.sku || '',
       name: i.name || '',
@@ -83,17 +93,25 @@ export default function ItemsPage() {
     setModalOpen(true);
   };
 
+  const rawErrors = {
+    sku: validateLength(form.sku, 'SKU', { required: true, min: 1, max: 60 }),
+    name: validateLength(form.name, 'Item name', { required: true, min: 2, max: 180 }),
+    description: validateLength(form.description, 'Description', { max: 500 }),
+    hsn_sac: validateLength(form.hsn_sac, 'HSN / SAC code', { required: true, min: 2, max: 20 }),
+    unit: validateLength(form.unit, 'Unit', { required: true, min: 1, max: 30 }),
+    sale_price: validateNumberRange(form.sale_price, 'Sale price', { required: true, min: 0 }),
+    purchase_price: validateNumberRange(form.purchase_price, 'Purchase price', { required: true, min: 0 }),
+    gst_rate: validateNumberRange(form.gst_rate, 'GST rate', { required: true, min: 0, max: 100 }),
+  };
+
+  const fieldErrors = Object.fromEntries(
+    Object.entries(rawErrors).map(([k, err]) => [k, visibleFieldError(err, form[k], submitted)])
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateLength(form.sku, 'SKU', { required: true, min: 1, max: 60 }),
-      validateLength(form.name, 'Item name', { required: true, min: 2, max: 180 }),
-      validateLength(form.hsn_sac, 'HSN / SAC code', { required: true, min: 2, max: 20 }),
-      validateLength(form.unit, 'Unit', { required: true, min: 1, max: 30 }),
-      validateNumberRange(form.sale_price, 'Sale price', { required: true, min: 0 }),
-      validateNumberRange(form.purchase_price, 'Purchase price', { required: true, min: 0 }),
-      validateNumberRange(form.gst_rate, 'GST rate', { required: true, min: 0, max: 100 })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -179,11 +197,12 @@ export default function ItemsPage() {
       />
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Item' : 'Add New Item'}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="erp-label">SKU *</label>
-              <input required minLength={1} maxLength={60} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="erp-input font-mono" />
+              <input required minLength={1} maxLength={60} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.sku)}`} />
+              <FieldError error={fieldErrors.sku} />
             </div>
             <div>
               <label className="erp-label">Type *</label>
@@ -194,31 +213,37 @@ export default function ItemsPage() {
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">Item Name *</label>
-              <input required minLength={2} maxLength={180} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="erp-input" />
+              <input required minLength={2} maxLength={180} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.name)}`} />
+              <FieldError error={fieldErrors.name} />
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">Description</label>
-              <textarea rows={2} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="erp-input" />
+              <textarea rows={2} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.description)}`} />
+              <FieldError error={fieldErrors.description} />
             </div>
             <div>
               <label className="erp-label">HSN / SAC Code *</label>
-              <input required minLength={2} maxLength={20} value={form.hsn_sac} onChange={(e) => setForm({ ...form, hsn_sac: e.target.value })} className="erp-input font-mono" />
+              <input required minLength={2} maxLength={20} value={form.hsn_sac} onChange={(e) => setForm({ ...form, hsn_sac: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.hsn_sac)}`} />
+              <FieldError error={fieldErrors.hsn_sac} />
             </div>
             <div>
               <label className="erp-label">Unit *</label>
-              <input required minLength={1} maxLength={30} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="NOS, KG, HRS, BOX" className="erp-input" />
+              <input required minLength={1} maxLength={30} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="NOS, KG, HRS, BOX" className={`erp-input ${inputErrorClass(fieldErrors.unit)}`} />
+              <FieldError error={fieldErrors.unit} />
             </div>
             <div>
               <label className="erp-label">Sale Price (₹) *</label>
-              <input type="number" step="0.01" min="0" required value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} className="erp-input tabular-nums" />
+              <input type="number" step="0.01" min="0" required value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.sale_price)}`} />
+              <FieldError error={fieldErrors.sale_price} />
             </div>
             <div>
               <label className="erp-label">Purchase Price (₹) *</label>
-              <input type="number" step="0.01" min="0" required value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} className="erp-input tabular-nums" />
+              <input type="number" step="0.01" min="0" required value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.purchase_price)}`} />
+              <FieldError error={fieldErrors.purchase_price} />
             </div>
             <div>
               <label className="erp-label">GST Rate (%) *</label>
-              <select value={form.gst_rate} onChange={(e) => setForm({ ...form, gst_rate: e.target.value })} className="erp-input">
+              <select value={form.gst_rate} onChange={(e) => setForm({ ...form, gst_rate: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.gst_rate)}`}>
                 {taxRates.length > 0 ? (
                   taxRates.map((t) => (
                     <option key={t.id} value={Number(t.rate)}>{t.name} ({Number(t.rate)}%)</option>

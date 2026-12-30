@@ -3,8 +3,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/AuthContext';
 import { useToast } from '@/components/ToastContext';
+import FieldError from '@/components/FieldError';
 import { getAssetUrl } from '@/lib/api';
-import { firstError, validateEmail, validateLength } from '@/lib/validation';
+import {
+  firstError,
+  inputErrorClass,
+  validateEmail,
+  validateLength,
+  visibleFieldError,
+} from '@/lib/validation';
 import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
@@ -13,6 +20,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
   const logoSrc = branding?.logo_url ? getAssetUrl(branding.logo_url) : '';
@@ -22,12 +30,20 @@ export default function LoginPage() {
     setLogoError(false);
   }, [logoSrc]);
 
+  const rawErrors = {
+    email: validateEmail(email, { required: true, label: 'Email' }),
+    password: validateLength(password, 'Password', { required: true, min: 6, max: 128 }),
+  };
+
+  const fieldErrors = {
+    email: visibleFieldError(rawErrors.email, email, submitted),
+    password: visibleFieldError(rawErrors.password, password, submitted),
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const error = firstError(
-      validateEmail(email, { required: true, label: 'Email' }),
-      validateLength(password, 'Password', { required: true, min: 6, max: 128 })
-    );
+    setSubmitted(true);
+    const error = firstError(...Object.values(rawErrors));
     if (error) {
       addToast(error, 'error');
       return;
@@ -64,7 +80,7 @@ export default function LoginPage() {
         <h2 className="text-[15px] font-semibold text-slate-900 mb-1">Sign in to your account</h2>
         <p className="text-[13px] text-slate-500 mb-5">Enter your credentials to access the workspace.</p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label className="erp-label">Email Address</label>
             <div className="relative">
@@ -76,9 +92,10 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@vinworld.com"
-                className="erp-input pl-9"
+                className={`erp-input pl-9 ${inputErrorClass(fieldErrors.email)}`}
               />
             </div>
+            <FieldError error={fieldErrors.email} />
           </div>
 
           <div>
@@ -93,9 +110,10 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="erp-input pl-9"
+                className={`erp-input pl-9 ${inputErrorClass(fieldErrors.password)}`}
               />
             </div>
+            <FieldError error={fieldErrors.password} />
           </div>
 
           <button
