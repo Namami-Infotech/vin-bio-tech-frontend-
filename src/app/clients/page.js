@@ -11,6 +11,7 @@ import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDigits,
   validateEmail,
   validateGst,
   validateLength,
@@ -274,12 +275,13 @@ export default function ClientsPage() {
             <div>
               <label className="erp-label">Phone Number *</label>
               <input
-                type="tel"
+                type="text"
+                inputMode="numeric"
                 required
-                maxLength={25}
-                placeholder="+91 9876543210"
+                maxLength={10}
+                placeholder="9876543210"
                 value={form.phone_number}
-                onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone_number: sanitizeDigits(e.target.value, 10) })}
                 className={`erp-input ${inputErrorClass(fieldErrors.phone_number)}`}
               />
               <FieldError error={fieldErrors.phone_number} />

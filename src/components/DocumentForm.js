@@ -9,6 +9,7 @@ import { computeLinePreview, formatCurrency, round2 } from '@/lib/format';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDecimal,
   validateLength,
   validateNumberRange,
   visibleFieldError,
@@ -516,12 +517,11 @@ export default function DocumentForm({
                   </td>
                   <td className="p-2.5">
                     <input
-                      type="number"
-                      step="0.001"
-                      min="0.001"
+                      type="text"
+                      inputMode="decimal"
                       required
                       value={line.quantity}
-                      onChange={(e) => updateLine(idx, 'quantity', e.target.value)}
+                      onChange={(e) => updateLine(idx, 'quantity', sanitizeDecimal(e.target.value, 3))}
                       className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.quantity)}`}
                     />
                     <FieldError error={lineErrors[idx]?.quantity} />
@@ -538,24 +538,22 @@ export default function DocumentForm({
                   </td>
                   <td className="p-2.5">
                     <input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                      type="text"
+                      inputMode="decimal"
                       required
                       value={line.rate}
-                      onChange={(e) => updateLine(idx, 'rate', e.target.value)}
+                      onChange={(e) => updateLine(idx, 'rate', sanitizeDecimal(e.target.value, 2))}
                       className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.rate)}`}
                     />
                     <FieldError error={lineErrors[idx]?.rate} />
                   </td>
                   <td className="p-2.5">
                     <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
+                      type="text"
+                      inputMode="decimal"
+                      maxLength={6}
                       value={line.discount_percent}
-                      onChange={(e) => updateLine(idx, 'discount_percent', e.target.value)}
+                      onChange={(e) => updateLine(idx, 'discount_percent', sanitizeDecimal(e.target.value, 2))}
                       className={`erp-input-sm text-right tabular-nums ${inputErrorClass(lineErrors[idx]?.discount_percent)}`}
                     />
                     <FieldError error={lineErrors[idx]?.discount_percent} />

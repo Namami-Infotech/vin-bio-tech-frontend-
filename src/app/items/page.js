@@ -11,6 +11,7 @@ import { formatCurrency } from '@/lib/format';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDecimal,
   validateLength,
   validateNumberRange,
   visibleFieldError,
@@ -233,12 +234,12 @@ export default function ItemsPage() {
             </div>
             <div>
               <label className="erp-label">Sale Price (₹) *</label>
-              <input type="number" step="0.01" min="0" required value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.sale_price)}`} />
+              <input type="text" inputMode="decimal" required value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: sanitizeDecimal(e.target.value, 2) })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.sale_price)}`} />
               <FieldError error={fieldErrors.sale_price} />
             </div>
             <div>
               <label className="erp-label">Purchase Price (₹) *</label>
-              <input type="number" step="0.01" min="0" required value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.purchase_price)}`} />
+              <input type="text" inputMode="decimal" required value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: sanitizeDecimal(e.target.value, 2) })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.purchase_price)}`} />
               <FieldError error={fieldErrors.purchase_price} />
             </div>
             <div>

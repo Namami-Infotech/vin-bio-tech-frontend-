@@ -8,6 +8,24 @@ export function countDigits(value) {
   return String(value || '').replace(/\D/g, '').length;
 }
 
+/**
+ * Keeps only digits (0-9) up to maxLength.
+ */
+export function sanitizeDigits(value, maxLength = Infinity) {
+  const digits = String(value || '').replace(/\D/g, '');
+  return maxLength === Infinity ? digits : digits.slice(0, maxLength);
+}
+
+/**
+ * Keeps only digits and at most one decimal point, capped at maxDecimals.
+ */
+export function sanitizeDecimal(value, maxDecimals = 2) {
+  const cleaned = String(value || '').replace(/[^\d.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, maxDecimals)}`;
+}
+
 export function validateEmail(value, { required = false, label = 'Email' } = {}) {
   const v = String(value || '').trim();
   if (!v) return required ? `${label} is required` : null;
@@ -19,10 +37,8 @@ export function validateEmail(value, { required = false, label = 'Email' } = {})
 export function validatePhone(value, { required = false, label = 'Phone number' } = {}) {
   const v = String(value || '').trim();
   if (!v) return required ? `${label} is required` : null;
-  if (v.length > 25) return `${label} must be at most 25 characters`;
-  if (!/^[+\d][\d\s\-()]*$/.test(v)) return `${label} contains invalid characters`;
-  const digits = countDigits(v);
-  if (digits < 10 || digits > 15) return `${label} must contain 10 to 15 digits`;
+  if (!/^\d+$/.test(v)) return `${label} must contain only digits`;
+  if (v.length !== 10) return `${label} must be exactly 10 digits`;
   return null;
 }
 

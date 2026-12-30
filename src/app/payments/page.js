@@ -11,6 +11,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDecimal,
   validateLength,
   validateNumberRange,
   visibleFieldError,
@@ -223,13 +224,11 @@ export default function PaymentsPage() {
             <div>
               <label className="erp-label">Amount (₹) *</label>
               <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                max={selectedInvoice ? Number(selectedInvoice.balance_due) : undefined}
+                type="text"
+                inputMode="decimal"
                 required
                 value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                onChange={(e) => setForm({ ...form, amount: sanitizeDecimal(e.target.value, 2) })}
                 className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.amount)}`}
               />
               <FieldError error={fieldErrors.amount} />

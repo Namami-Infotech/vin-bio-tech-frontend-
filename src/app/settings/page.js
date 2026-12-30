@@ -9,6 +9,8 @@ import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDecimal,
+  sanitizeDigits,
   validateEmail,
   validateGst,
   validateIfsc,
@@ -258,7 +260,7 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="erp-label">Pincode</label>
-              <input maxLength={6} inputMode="numeric" placeholder="400051" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })} className={`erp-input ${inputErrorClass(fieldErrors.pincode)}`} />
+              <input type="text" maxLength={6} inputMode="numeric" placeholder="400051" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: sanitizeDigits(e.target.value, 6) })} className={`erp-input ${inputErrorClass(fieldErrors.pincode)}`} />
               <FieldError error={fieldErrors.pincode} />
             </div>
             <div>
@@ -268,12 +270,12 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="erp-label">Phone</label>
-              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
+              <input type="text" inputMode="numeric" maxLength={10} placeholder="9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
               <FieldError error={fieldErrors.phone} />
             </div>
             <div>
               <label className="erp-label">Default GST Rate (%)</label>
-              <input type="number" step="0.01" min="0" max="100" value={form.default_gst_rate} onChange={(e) => setForm({ ...form, default_gst_rate: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.default_gst_rate)}`} />
+              <input type="text" inputMode="decimal" maxLength={6} value={form.default_gst_rate} onChange={(e) => setForm({ ...form, default_gst_rate: sanitizeDecimal(e.target.value, 2) })} className={`erp-input ${inputErrorClass(fieldErrors.default_gst_rate)}`} />
               <FieldError error={fieldErrors.default_gst_rate} />
             </div>
           </div>
@@ -295,7 +297,7 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="erp-label">Account Number</label>
-              <input maxLength={50} inputMode="numeric" value={form.bank_account_number} onChange={(e) => setForm({ ...form, bank_account_number: e.target.value })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.bank_account_number)}`} />
+              <input type="text" maxLength={18} inputMode="numeric" value={form.bank_account_number} onChange={(e) => setForm({ ...form, bank_account_number: sanitizeDigits(e.target.value, 18) })} className={`erp-input font-mono ${inputErrorClass(fieldErrors.bank_account_number)}`} />
               <FieldError error={fieldErrors.bank_account_number} />
             </div>
             <div>

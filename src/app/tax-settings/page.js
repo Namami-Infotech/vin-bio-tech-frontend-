@@ -10,6 +10,7 @@ import { apiFetch } from '@/lib/api';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDecimal,
   validateLength,
   validateNumberRange,
   visibleFieldError,
@@ -162,7 +163,7 @@ export default function TaxSettingsPage() {
           </div>
           <div>
             <label className="erp-label">Total GST Rate (%) *</label>
-            <input type="number" step="0.01" min="0" max="100" required value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.rate)}`} />
+            <input type="text" inputMode="decimal" maxLength={6} required value={form.rate} onChange={(e) => setForm({ ...form, rate: sanitizeDecimal(e.target.value, 2) })} className={`erp-input tabular-nums ${inputErrorClass(fieldErrors.rate)}`} />
             <FieldError error={fieldErrors.rate} />
             <p className="text-xs text-slate-500 mt-1">
               Auto-split: CGST {Number(form.rate || 0) / 2}% + SGST {Number(form.rate || 0) / 2}% | IGST {Number(form.rate || 0)}%

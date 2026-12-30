@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/format';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDigits,
   validateEmail,
   validateLength,
   validatePhone,
@@ -201,7 +202,7 @@ export default function UsersPage() {
             </div>
             <div>
               <label className="erp-label">Phone</label>
-              <input type="tel" maxLength={25} placeholder="+91 9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
+              <input type="text" inputMode="numeric" maxLength={10} placeholder="9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) })} className={`erp-input ${inputErrorClass(fieldErrors.phone)}`} />
               <FieldError error={fieldErrors.phone} />
             </div>
             <div>

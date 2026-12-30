@@ -12,6 +12,7 @@ import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   firstError,
   inputErrorClass,
+  sanitizeDigits,
   validateEmail,
   validateGst,
   validateLength,
@@ -295,12 +296,13 @@ export default function VendorsPage() {
             <div>
               <label className="erp-label">Phone *</label>
               <input
-                type="tel"
+                type="text"
+                inputMode="numeric"
                 required
-                maxLength={25}
-                placeholder="+91 9876543210"
+                maxLength={10}
+                placeholder="9876543210"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone: sanitizeDigits(e.target.value, 10) })}
                 className={`erp-input ${inputErrorClass(fieldErrors.phone)}`}
               />
               <FieldError error={fieldErrors.phone} />
@@ -348,11 +350,12 @@ export default function VendorsPage() {
               <div>
                 <label className="erp-label">Pincode</label>
                 <input
+                  type="text"
                   maxLength={6}
                   inputMode="numeric"
                   placeholder="400051"
                   value={form.pincode}
-                  onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '') })}
+                  onChange={(e) => setForm({ ...form, pincode: sanitizeDigits(e.target.value, 6) })}
                   className={`erp-input ${inputErrorClass(fieldErrors.pincode)}`}
                 />
                 <FieldError error={fieldErrors.pincode} />
