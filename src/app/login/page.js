@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/AuthContext';
 import { useToast } from '@/components/ToastContext';
+import { getAssetUrl } from '@/lib/api';
 import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, branding } = useAuth();
   const { addToast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  const logoSrc = branding?.logo_url ? getAssetUrl(branding.logo_url) : '';
+  const companyName = branding?.company_name || 'Vin World ERP';
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoSrc]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,14 +37,19 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-[400px] erp-card p-7">
-        <div className="flex items-center gap-3 mb-6 pb-5 border-b border-[var(--border-subtle)]">
-          <div className="w-9 h-9 rounded-[var(--radius-btn)] bg-[var(--color-primary)] flex items-center justify-center text-white font-semibold text-xs tracking-wide">
-            VW
-          </div>
-          <div>
-            <h1 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Vin World ERP</h1>
-            <p className="text-xs text-slate-500">Invoice &amp; Purchase Order Management</p>
-          </div>
+        <div className="flex items-center justify-center mb-6 pb-5 border-b border-[var(--border-subtle)]">
+          {logoSrc && !logoError ? (
+            <img
+              src={logoSrc}
+              alt={companyName}
+              onError={() => setLogoError(true)}
+              className="max-h-14 w-auto object-contain"
+            />
+          ) : (
+            <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-slate-900 truncate">
+              {companyName}
+            </h1>
+          )}
         </div>
 
         <h2 className="text-[15px] font-semibold text-slate-900 mb-1">Sign in to your account</h2>
