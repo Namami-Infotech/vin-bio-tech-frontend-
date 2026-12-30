@@ -450,7 +450,7 @@ export default function DocumentForm({
             <thead>
               <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500">
                 {isInvoice && <th className="px-3 py-2.5 w-44">Catalog Item</th>}
-                <th className="px-3 py-2.5">Item Name &amp; Desc *</th>
+                <th className="px-3 py-2.5">Item Name *</th>
                 <th className="px-3 py-2.5 w-24">HSN/SAC *</th>
                 <th className="px-3 py-2.5 w-20">Qty *</th>
                 <th className="px-3 py-2.5 w-20">Unit</th>
@@ -488,7 +488,7 @@ export default function DocumentForm({
                       </select>
                     </td>
                   )}
-                  <td className="p-2.5 space-y-1">
+                  <td className="p-2.5">
                     <input
                       required
                       maxLength={180}
@@ -498,12 +498,6 @@ export default function DocumentForm({
                       className={`erp-input-sm ${inputErrorClass(lineErrors[idx]?.item_name)}`}
                     />
                     <FieldError error={lineErrors[idx]?.item_name} />
-                    <input
-                      placeholder="Optional description"
-                      value={line.description}
-                      onChange={(e) => updateLine(idx, 'description', e.target.value)}
-                      className="erp-input-sm text-[11px] text-slate-600"
-                    />
                   </td>
                   <td className="p-2.5">
                     <input
