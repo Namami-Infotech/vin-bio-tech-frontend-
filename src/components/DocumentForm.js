@@ -173,7 +173,23 @@ export default function DocumentForm({
     setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
   };
 
-  const addLine = () => setLines((prev) => [...prev, { ...EMPTY_LINE }]);
+  const hasEmptyLineField = useMemo(
+    () =>
+      lines.some(
+        (l) =>
+          !String(l.item_name || '').trim() ||
+          !String(l.hsn_sac || '').trim() ||
+          !String(l.quantity ?? '').trim() ||
+          !String(l.unit || '').trim() ||
+          !String(l.rate ?? '').trim()
+      ),
+    [lines]
+  );
+
+  const addLine = () => {
+    if (hasEmptyLineField) return;
+    setLines((prev) => [...prev, { ...EMPTY_LINE }]);
+  };
   const removeLine = (idx) => {
     if (lines.length <= 1) return;
     setLines((prev) => prev.filter((_, i) => i !== idx));
@@ -437,8 +453,9 @@ export default function DocumentForm({
           <button
             type="button"
             onClick={addLine}
-            title="Add More"
-            className="erp-btn erp-btn-secondary text-xs min-h-[28px] px-2.5 py-1"
+            disabled={hasEmptyLineField}
+            title={hasEmptyLineField ? 'Fill all required item fields first' : 'Add More'}
+            className="erp-btn erp-btn-secondary text-xs min-h-[28px] px-2.5 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add More</span>
@@ -614,8 +631,9 @@ export default function DocumentForm({
           <button
             type="button"
             onClick={addLine}
-            title="Add more item row"
-            className="erp-btn erp-btn-secondary text-xs"
+            disabled={hasEmptyLineField}
+            title={hasEmptyLineField ? 'Fill all required item fields first' : 'Add more item row'}
+            className="erp-btn erp-btn-secondary text-xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Line Item</span>
